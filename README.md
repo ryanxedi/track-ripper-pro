@@ -12,6 +12,46 @@ Spotify is used for the track list and metadata only. No audio is ripped from Sp
 ![SQLite](https://img.shields.io/badge/Development-SQLite-003b57?logo=sqlite&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-8b5cf6)
 
+## Quick setup — Windows + Docker (recommended)
+
+Track Ripper Pro is intended to run on Windows through Docker Desktop. Docker runs the web app, queue worker, and scheduler, while mapping your host Apple Music folder into the app at `/music`.
+
+Install Docker Desktop for Windows and Apple Music first. Then, from the project folder:
+
+1. Create the Docker environment file:
+
+   ```powershell
+   Copy-Item .env.docker.example .env.docker
+   ```
+
+2. Open `.env.docker` and replace `<username>` with your Windows username:
+
+   ```dotenv
+   APPLE_MUSIC_PATH="C:/Users/<username>/Music/Apple Music/Media"
+   ```
+
+   This host folder is mapped into the containers as `/music`, so completed tracks are immediately available to Apple Music.
+
+3. Build and start the application:
+
+   ```powershell
+   docker compose --env-file .env.docker up --build -d
+   ```
+
+4. Open [http://localhost:8000](http://localhost:8000).
+
+View the application and worker logs with:
+
+```powershell
+docker compose --env-file .env.docker logs -f app worker
+```
+
+Stop the application with:
+
+```powershell
+docker compose --env-file .env.docker down
+```
+
 ## The idea
 
 ```text
@@ -96,46 +136,10 @@ Open a playlist from **Recent playlists** on the overview screen and select **Sy
 
 The development binaries are kept under `tools/` for a straightforward Windows setup.
 
-## Architecture
-
-Business logic is kept out of controllers wherever possible.
-
-```text
-HTTP request
-    │
-    ▼
-Controller / Form Request
-    │
-    ▼
-Action or Service
-    │
-    ├── DTOs
-    ├── Models
-    ├── Policies
-    ├── Events / Listeners
-    └── Queue Job
-             │
-             ▼
-       Download Provider
-             │
-             ├── YouTube
-             ├── SoundCloud (future)
-             ├── Bandcamp (future)
-             └── Local Library (future)
-```
-
-Important extension points include:
-
-- `App\Contracts\DownloadProvider`
-- `App\Actions\ImportSpotifyPlaylist`
-- `App\Jobs\ProcessDownload`
-- `App\Services\YouTubeCandidateScorer`
-- `App\Services\Mp3MetadataWriter`
-- `App\Services\MusicPathGenerator`
-- `App\Services\DuplicateDetector`
-
 ## Requirements
 
+- Windows 10 or 11
+- Docker Desktop for Windows (recommended)
 - PHP 8.4 recommended
 - Composer
 - Node.js 20+ and npm
@@ -146,13 +150,13 @@ Important extension points include:
 
 For Windows, the bundled binaries in `tools/` can be used directly.
 
-## Quick start
+## Optional local setup (without Docker)
 
-From the project directory:
+Docker is the preferred Windows setup. If you need to run the Laravel services directly on the host, from the project directory:
 
-```bash
+```powershell
 composer install
-copy .env.example .env
+Copy-Item .env.example .env
 php artisan key:generate
 php artisan migrate
 npm install
@@ -161,53 +165,23 @@ npm run build
 
 Start the application:
 
-```bash
+```powershell
 php artisan serve
 ```
 
 In a second terminal, start the queue worker:
 
-```bash
+```powershell
 php artisan queue:work --tries=3 --timeout=0
 ```
 
 For a full development session with the configured services:
 
-```bash
+```powershell
 composer run dev
 ```
 
 Then open `http://127.0.0.1:8000`.
-
-## Docker setup
-
-The Docker setup runs the web app, queue worker, and scheduler as separate services. FFmpeg and yt-dlp are installed as Linux-native dependencies inside the image; the Windows `.exe` binaries are intentionally not used by Docker.
-
-The host's Apple Music Media folder is mounted into the containers at `/music`. This means completed files written to `/music` are immediately available to Apple Music on the host.
-
-```bash
-copy .env.docker.example .env.docker
-```
-
-Edit `.env.docker` if your Apple Music folder is different, then start the stack:
-
-```bash
-docker compose --env-file .env.docker up --build -d
-```
-
-Open the app at `http://localhost:8000` and watch the services with:
-
-```bash
-docker compose --env-file .env.docker logs -f app worker
-```
-
-Stop the stack with:
-
-```bash
-docker compose --env-file .env.docker down
-```
-
-The SQLite database and temporary download area are stored in named Docker volumes. On Windows, Docker Desktop must have access to the drive containing the Apple Music Media folder.
 
 ## Configuration
 
@@ -221,8 +195,8 @@ DB_CONNECTION=sqlite
 
 QUEUE_CONNECTION=database
 
-TUNE_RIPPER_LIBRARY_PATH="C:\\Users\\Ryan\\Music\\Apple Music\\Media"
-TUNE_RIPPER_TEMP_PATH="C:\\Users\\Ryan\\Music\\Track Ripper Pro\\temp"
+TUNE_RIPPER_LIBRARY_PATH="C:\\Users\\<username>\\Music\\Apple Music\\Media"
+TUNE_RIPPER_TEMP_PATH="C:\\Users\\<username>\\Music\\Track Ripper Pro\\temp"
 TUNE_RIPPER_YT_DLP_PATH="tools\\yt-dlp.exe"
 TUNE_RIPPER_FFMPEG_PATH="tools\\ffmpeg.exe"
 TUNE_RIPPER_CA_CERT_PATH="tools\\cacert.pem"
