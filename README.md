@@ -230,6 +230,9 @@ QUEUE_CONNECTION=database
 TUNE_RIPPER_LIBRARY_PATH="C:\\Users\\<username>\\Music\\Apple Music\\Media"
 TUNE_RIPPER_TEMP_PATH="C:\\Users\\<username>\\Music\\Track Ripper Pro\\temp"
 TUNE_RIPPER_YT_DLP_PATH="tools\\yt-dlp.exe"
+TUNE_RIPPER_YT_DLP_BROWSER=firefox
+TUNE_RIPPER_YT_DLP_JS_RUNTIME=deno
+TUNE_RIPPER_YT_DLP_REMOTE_COMPONENTS=ejs:github
 TUNE_RIPPER_FFMPEG_PATH="tools\\ffmpeg.exe"
 TUNE_RIPPER_CA_CERT_PATH="tools\\cacert.pem"
 ```
@@ -241,6 +244,37 @@ After changing configuration:
 ```bash
 php artisan config:clear
 ```
+
+### YouTube authentication on Windows
+
+YouTube may require an authenticated browser session for yt-dlp downloads. Track Ripper Pro does not receive or store your Google password. Instead, yt-dlp reads the YouTube cookies from the selected local browser profile and sends them directly to YouTube.
+
+For the Windows host setup, Firefox is recommended because newer Chrome installations may protect cookies with Windows app-bound encryption that yt-dlp cannot decrypt. Sign into YouTube in Firefox using the same Windows account that runs the Laravel queue worker, then add these settings to `.env`:
+
+```dotenv
+TUNE_RIPPER_YT_DLP_BROWSER=firefox
+TUNE_RIPPER_YT_DLP_JS_RUNTIME=deno
+TUNE_RIPPER_YT_DLP_REMOTE_COMPONENTS=ejs:github
+```
+
+Install Deno if it is not already available:
+
+```powershell
+winget install --id DenoLand.Deno --exact
+deno --version
+```
+
+Restart PowerShell after installation so `deno` is available to the worker. If the worker runs as a Windows service under a different account, it will not be able to read your Firefox profile; run the worker under your interactive Windows account or configure an explicit supported cookie file instead. Keep cookie files private and never commit them.
+
+After changing these settings:
+
+```powershell
+php artisan config:clear
+php artisan queue:restart
+php artisan queue:retry all
+```
+
+The final command requeues jobs that previously failed. The worker must be running before retrying them.
 
 ## Apple Music workflow
 
