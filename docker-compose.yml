@@ -1,0 +1,98 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env.docker
+    environment:
+      APP_NAME: Track Ripper Pro
+      APP_URL: http://localhost:${APP_PORT:-8000}
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /data/database.sqlite
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: database
+      TUNE_RIPPER_LIBRARY_PATH: /music
+      TUNE_RIPPER_TEMP_PATH: /tmp/tune-ripper
+      TUNE_RIPPER_YT_DLP_PATH: /opt/venv/bin/yt-dlp
+      TUNE_RIPPER_FFMPEG_PATH: /usr/bin/ffmpeg
+      TUNE_RIPPER_CA_CERT_PATH: /var/www/html/tools/cacert.pem
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - app-data:/data
+      - download-temp:/tmp/tune-ripper
+      - type: bind
+        source: ${APPLE_MUSIC_PATH}
+        target: /music
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://127.0.0.1:8000/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env.docker
+    environment:
+      APP_NAME: Track Ripper Pro
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /data/database.sqlite
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: database
+      TUNE_RIPPER_LIBRARY_PATH: /music
+      TUNE_RIPPER_TEMP_PATH: /tmp/tune-ripper
+      TUNE_RIPPER_YT_DLP_PATH: /opt/venv/bin/yt-dlp
+      TUNE_RIPPER_FFMPEG_PATH: /usr/bin/ffmpeg
+      TUNE_RIPPER_CA_CERT_PATH: /var/www/html/tools/cacert.pem
+    command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=0"]
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - app-data:/data
+      - download-temp:/tmp/tune-ripper
+      - type: bind
+        source: ${APPLE_MUSIC_PATH}
+        target: /music
+    restart: unless-stopped
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - .env.docker
+    environment:
+      APP_NAME: Track Ripper Pro
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /data/database.sqlite
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: database
+      TUNE_RIPPER_LIBRARY_PATH: /music
+      TUNE_RIPPER_TEMP_PATH: /tmp/tune-ripper
+      TUNE_RIPPER_YT_DLP_PATH: /opt/venv/bin/yt-dlp
+      TUNE_RIPPER_FFMPEG_PATH: /usr/bin/ffmpeg
+      TUNE_RIPPER_CA_CERT_PATH: /var/www/html/tools/cacert.pem
+    command: ["sh", "-c", "while true; do php artisan schedule:run --no-interaction; sleep 60; done"]
+    depends_on:
+      app:
+        condition: service_healthy
+    volumes:
+      - app-data:/data
+      - download-temp:/tmp/tune-ripper
+      - type: bind
+        source: ${APPLE_MUSIC_PATH}
+        target: /music
+    restart: unless-stopped
+
+volumes:
+  app-data:
+  download-temp:

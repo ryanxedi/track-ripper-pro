@@ -26,6 +26,7 @@ class ProcessDownload implements ShouldQueue
         $this->stage($download, DownloadStatus::Searching, 'Searching YouTube candidates.');
         $candidates = $provider->search($download->track);
         if (! $candidates) throw new \RuntimeException('No YouTube candidates matched this track.');
+        $this->stage($download, DownloadStatus::Ranking, 'Ranking YouTube candidates.');
         $candidate = $candidates[0];
         $download->update(['provider' => 'youtube', 'source_id' => $candidate['id'], 'candidate_score' => $candidate['score'], 'candidate_reasons' => $candidate['reasons']]);
         $this->stage($download, DownloadStatus::Downloading, 'Downloading the selected YouTube candidate.');
@@ -45,5 +46,19 @@ class ProcessDownload implements ShouldQueue
         if ($download) { $download->update(['status' => DownloadStatus::Failed, 'retry_count' => $download->retry_count + 1, 'error_message' => $exception->getMessage()]); DownloadLog::create(['download_id' => $download->id, 'stage' => 'failed', 'level' => 'error', 'message' => $exception->getMessage()]); }
     }
     private function stage(Download $download, DownloadStatus $status, string $message): void
-    { $download->update(['status' => $status, 'started_at' => $download->started_at ?? now()]); DownloadLog::create(['download_id' => $download->id, 'stage' => $status->value, 'message' => $message]); }
+    {
+        $progress = match ($status) {
+            DownloadStatus::Searching => 15,
+            DownloadStatus::Ranking => 25,
+            DownloadStatus::Downloading => 45,
+            DownloadStatus::Converting => 70,
+            DownloadStatus::Tagging => 82,
+            DownloadStatus::Artwork => 92,
+            DownloadStatus::Moving => 97,
+            default => $download->progress,
+        };
+
+        $download->update(['status' => $status, 'progress' => $progress, 'started_at' => $download->started_at ?? now()]);
+        DownloadLog::create(['download_id' => $download->id, 'stage' => $status->value, 'message' => $message]);
+    }
 }

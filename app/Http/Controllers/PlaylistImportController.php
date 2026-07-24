@@ -22,6 +22,10 @@ class PlaylistImportController extends Controller
             if ($resource->type !== 'playlist') return response()->json(['message' => 'Only Spotify playlists can be imported at this stage.'], 422);
             $playlist = $import->execute($resource->id, $resource->url);
         } catch (InvalidArgumentException|RuntimeException $exception) { return response()->json(['message' => $exception->getMessage()], 422); }
-        return response()->json(['playlist' => $playlist], 201);
+        return response()->json([
+            'playlist' => $playlist->playlist,
+            'added_count' => $playlist->addedCount,
+            'queued_count' => $playlist->queuedCount,
+        ], 201);
     }
 }

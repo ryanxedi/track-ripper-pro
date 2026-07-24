@@ -1,0 +1,15 @@
+.git
+.github
+.npm-cache
+.env
+.env.*
+!.env.docker.example
+node_modules
+vendor
+public/build
+storage/logs
+database/*.sqlite
+tools/*.exe
+docker-data
+README.md
+agents.md

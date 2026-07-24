@@ -1,8 +1,8 @@
-# Tune Ripper Pro
+# Track Ripper Pro
 
 > A polished local music-library pipeline for turning a shared Spotify playlist into a beautifully tagged Apple Music collection.
 
-Tune Ripper Pro reads playlist metadata from a public Spotify link, finds the best matching audio on YouTube, downloads it with `yt-dlp`, converts and tags it with FFmpeg, embeds artwork, and places the finished file in a configured music library.
+Track Ripper Pro reads playlist metadata from a public Spotify link, finds the best matching audio on YouTube, downloads it with `yt-dlp`, converts and tags it with FFmpeg, embeds artwork, and places the finished file in a configured music library.
 
 Spotify is used for the track list and metadata only. No audio is ripped from Spotify.
 
@@ -45,6 +45,7 @@ Each track is processed independently, so a single failed download never holds u
 - Writes professional ID3 metadata and embeds album artwork.
 - Generates clean, configurable filenames and folder structures.
 - Detects duplicates using Spotify Track ID, ISRC, and destination filename.
+- Re-syncs previously imported playlists from their shared link and queues only newly added tracks.
 - Tracks every stage, retry, score, and failure in the database.
 - Copies completed files into an Apple Music-compatible media folder.
 
@@ -57,11 +58,16 @@ The web app is designed as a desktop-quality control center with:
 - Live download queue
 - Completed downloads
 - Playlist detail view
+- One-click playlist sync with “already up to date” feedback
 - Settings surface
 - Queue cancellation and retry actions
 - Automatic dashboard refresh
 
 The visual language is dark, focused, and compact: closer to Linear, Spotify Desktop, and Raycast than a generic admin panel.
+
+### Syncing an existing playlist
+
+Open a playlist from **Recent playlists** on the overview screen and select **Sync playlist**. Track Ripper Pro reads the current public Spotify playlist, preserves the existing local download state, and queues only tracks that were not already imported. Existing completed, pending, failed, or cancelled tracks are not re-downloaded automatically.
 
 ## Technology
 
@@ -173,12 +179,42 @@ composer run dev
 
 Then open `http://127.0.0.1:8000`.
 
+## Docker setup
+
+The Docker setup runs the web app, queue worker, and scheduler as separate services. FFmpeg and yt-dlp are installed as Linux-native dependencies inside the image; the Windows `.exe` binaries are intentionally not used by Docker.
+
+The host's Apple Music Media folder is mounted into the containers at `/music`. This means completed files written to `/music` are immediately available to Apple Music on the host.
+
+```bash
+copy .env.docker.example .env.docker
+```
+
+Edit `.env.docker` if your Apple Music folder is different, then start the stack:
+
+```bash
+docker compose --env-file .env.docker up --build -d
+```
+
+Open the app at `http://localhost:8000` and watch the services with:
+
+```bash
+docker compose --env-file .env.docker logs -f app worker
+```
+
+Stop the stack with:
+
+```bash
+docker compose --env-file .env.docker down
+```
+
+The SQLite database and temporary download area are stored in named Docker volumes. On Windows, Docker Desktop must have access to the drive containing the Apple Music Media folder.
+
 ## Configuration
 
 The most important settings live in `.env`:
 
 ```dotenv
-APP_NAME="Tune Ripper Pro"
+APP_NAME="Track Ripper Pro"
 APP_URL=http://127.0.0.1:8000
 
 DB_CONNECTION=sqlite
@@ -186,7 +222,7 @@ DB_CONNECTION=sqlite
 QUEUE_CONNECTION=database
 
 TUNE_RIPPER_LIBRARY_PATH="C:\\Users\\Ryan\\Music\\Apple Music\\Media"
-TUNE_RIPPER_TEMP_PATH="C:\\Users\\Ryan\\Music\\Tune Ripper Pro\\temp"
+TUNE_RIPPER_TEMP_PATH="C:\\Users\\Ryan\\Music\\Track Ripper Pro\\temp"
 TUNE_RIPPER_YT_DLP_PATH="tools\\yt-dlp.exe"
 TUNE_RIPPER_FFMPEG_PATH="tools\\ffmpeg.exe"
 TUNE_RIPPER_CA_CERT_PATH="tools\\cacert.pem"
@@ -202,17 +238,34 @@ php artisan config:clear
 
 ## Apple Music workflow
 
-Tune Ripper Pro writes finished MP3 files into the configured Apple Music media folder. Apple Music can then index the files into its own library. Playlist ordering is owned by Apple Music rather than the Laravel app's database.
+Track Ripper Pro writes finished MP3 files into the configured Apple Music media folder. Apple Music can then index the files into its own library. Playlist ordering is owned by Apple Music rather than the Laravel app's database.
 
 The modern workflow is:
 
 1. Set the library path to Apple Music's Media folder.
-2. Import the playlist in Tune Ripper Pro.
+2. Import the playlist in Track Ripper Pro.
 3. Let the queue finish.
 4. Add or confirm the files in Apple Music and create the native playlist in Spotify order.
 5. Use the Apple Devices app to sync the Apple Music playlist to an iPhone.
 
-The playlist is represented natively in Apple Music; an M3U file is not required for this workflow. Tune Ripper Pro does not edit Apple Music's proprietary library database directly.
+The playlist is represented natively in Apple Music; an M3U file is not required for this workflow. Track Ripper Pro does not edit Apple Music's proprietary library database directly.
+
+### Windows iPhone connection
+
+On Windows, install Apple's **Apple Devices** app from the Microsoft Store before connecting an iPhone:
+
+[Install Apple Devices from the Microsoft Store](https://apps.microsoft.com/detail/9np83lwlpz9k?hl=en-GB&gl=GB)
+
+The modern Windows workflow is:
+
+1. Install and open Apple Devices.
+2. Connect the iPhone to the PC with a USB cable.
+3. Unlock the iPhone and approve **Trust This Computer** if prompted.
+4. Confirm that the iPhone appears in Apple Devices.
+5. Open Apple Music and confirm the Track Ripper Pro playlist is present.
+6. In Apple Devices, select the iPhone, enable music syncing, choose the playlist, and apply the sync.
+
+Apple Devices replaces the legacy iTunes device-management workflow on Windows.
 
 ## Processing pipeline
 
@@ -302,8 +355,8 @@ tools/
 
 ## Responsible use
 
-Tune Ripper Pro is intended for media you are legally entitled to download, convert, and store. Respect copyright, platform terms, artist rights, and local law.
+Track Ripper Pro is intended for media you are legally entitled to download, convert, and store. Respect copyright, platform terms, artist rights, and local law.
 
 ## License
 
-Tune Ripper Pro is open-sourced under the [MIT license](https://opensource.org/licenses/MIT).
+Track Ripper Pro is open-sourced under the [MIT license](https://opensource.org/licenses/MIT).
