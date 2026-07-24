@@ -1,0 +1,309 @@
+# Tune Ripper Pro
+
+> A polished local music-library pipeline for turning a shared Spotify playlist into a beautifully tagged Apple Music collection.
+
+Tune Ripper Pro reads playlist metadata from a public Spotify link, finds the best matching audio on YouTube, downloads it with `yt-dlp`, converts and tags it with FFmpeg, embeds artwork, and places the finished file in a configured music library.
+
+Spotify is used for the track list and metadata only. No audio is ripped from Spotify.
+
+![Laravel](https://img.shields.io/badge/Laravel-13-ff2d20?logo=laravel&logoColor=white)
+![Vue](https://img.shields.io/badge/Vue-3-42b883?logo=vue.js&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white)
+![SQLite](https://img.shields.io/badge/Development-SQLite-003b57?logo=sqlite&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-8b5cf6)
+
+## The idea
+
+```text
+Shared Spotify playlist
+          │
+          ▼
+Track metadata + artwork
+          │
+          ▼
+YouTube search → candidate scoring → best match
+          │
+          ▼
+yt-dlp → FFmpeg → ID3 metadata → artwork
+          │
+          ▼
+Configured music library → Apple Music → iPhone
+```
+
+Each track is processed independently, so a single failed download never holds up the rest of a playlist.
+
+## What it does
+
+- Accepts public Spotify playlist links without requiring Spotify API credentials.
+- Preserves playlist order and imports track metadata such as artist, album, ISRC, duration, artwork, and track number.
+- Searches YouTube using multiple intelligent query variations.
+- Scores candidates using artist, title, channel, duration, album, and unwanted-version signals.
+- Prefers official audio, Topic channels, VEVO, and close duration matches.
+- Avoids live versions, covers, karaoke, nightcore, slowed/reverb edits, remixes, fan edits, and similar false positives.
+- Downloads the best available audio with `yt-dlp`.
+- Converts to MP3 with FFmpeg while preferring the highest available bitrate.
+- Writes professional ID3 metadata and embeds album artwork.
+- Generates clean, configurable filenames and folder structures.
+- Detects duplicates using Spotify Track ID, ISRC, and destination filename.
+- Tracks every stage, retry, score, and failure in the database.
+- Copies completed files into an Apple Music-compatible media folder.
+
+## Current interface
+
+The web app is designed as a desktop-quality control center with:
+
+- Overview dashboard
+- Playlist import flow
+- Live download queue
+- Completed downloads
+- Playlist detail view
+- Settings surface
+- Queue cancellation and retry actions
+- Automatic dashboard refresh
+
+The visual language is dark, focused, and compact: closer to Linear, Spotify Desktop, and Raycast than a generic admin panel.
+
+## Technology
+
+### Backend
+
+- Laravel 13
+- PHP 8.4 recommended; the current Composer constraint allows PHP 8.3+
+- SQLite for development
+- MySQL or PostgreSQL-ready data layer
+- Laravel queues and jobs
+- Laravel cache, events, policies, and scheduled-work foundations
+
+### Frontend
+
+- Vue 3
+- TypeScript
+- Vite
+- Tailwind CSS 4
+- Lucide icons
+
+### Media tooling
+
+- `yt-dlp`
+- FFmpeg
+- FFprobe
+
+The development binaries are kept under `tools/` for a straightforward Windows setup.
+
+## Architecture
+
+Business logic is kept out of controllers wherever possible.
+
+```text
+HTTP request
+    │
+    ▼
+Controller / Form Request
+    │
+    ▼
+Action or Service
+    │
+    ├── DTOs
+    ├── Models
+    ├── Policies
+    ├── Events / Listeners
+    └── Queue Job
+             │
+             ▼
+       Download Provider
+             │
+             ├── YouTube
+             ├── SoundCloud (future)
+             ├── Bandcamp (future)
+             └── Local Library (future)
+```
+
+Important extension points include:
+
+- `App\Contracts\DownloadProvider`
+- `App\Actions\ImportSpotifyPlaylist`
+- `App\Jobs\ProcessDownload`
+- `App\Services\YouTubeCandidateScorer`
+- `App\Services\Mp3MetadataWriter`
+- `App\Services\MusicPathGenerator`
+- `App\Services\DuplicateDetector`
+
+## Requirements
+
+- PHP 8.4 recommended
+- Composer
+- Node.js 20+ and npm
+- SQLite for local development
+- FFmpeg and FFprobe
+- yt-dlp
+- A writable music-library folder
+
+For Windows, the bundled binaries in `tools/` can be used directly.
+
+## Quick start
+
+From the project directory:
+
+```bash
+composer install
+copy .env.example .env
+php artisan key:generate
+php artisan migrate
+npm install
+npm run build
+```
+
+Start the application:
+
+```bash
+php artisan serve
+```
+
+In a second terminal, start the queue worker:
+
+```bash
+php artisan queue:work --tries=3 --timeout=0
+```
+
+For a full development session with the configured services:
+
+```bash
+composer run dev
+```
+
+Then open `http://127.0.0.1:8000`.
+
+## Configuration
+
+The most important settings live in `.env`:
+
+```dotenv
+APP_NAME="Tune Ripper Pro"
+APP_URL=http://127.0.0.1:8000
+
+DB_CONNECTION=sqlite
+
+QUEUE_CONNECTION=database
+
+TUNE_RIPPER_LIBRARY_PATH="C:\\Users\\Ryan\\Music\\Apple Music\\Media"
+TUNE_RIPPER_TEMP_PATH="C:\\Users\\Ryan\\Music\\Tune Ripper Pro\\temp"
+TUNE_RIPPER_YT_DLP_PATH="tools\\yt-dlp.exe"
+TUNE_RIPPER_FFMPEG_PATH="tools\\ffmpeg.exe"
+TUNE_RIPPER_CA_CERT_PATH="tools\\cacert.pem"
+```
+
+Never commit credentials, private cookies, or machine-specific secrets.
+
+After changing configuration:
+
+```bash
+php artisan config:clear
+```
+
+## Apple Music workflow
+
+Tune Ripper Pro writes finished MP3 files into the configured Apple Music media folder. Apple Music can then index the files into its own library. Playlist ordering is owned by Apple Music rather than the Laravel app's database.
+
+The modern workflow is:
+
+1. Set the library path to Apple Music's Media folder.
+2. Import the playlist in Tune Ripper Pro.
+3. Let the queue finish.
+4. Add or confirm the files in Apple Music and create the native playlist in Spotify order.
+5. Use the Apple Devices app to sync the Apple Music playlist to an iPhone.
+
+The playlist is represented natively in Apple Music; an M3U file is not required for this workflow. Tune Ripper Pro does not edit Apple Music's proprietary library database directly.
+
+## Processing pipeline
+
+Every track moves through explicit states:
+
+```text
+Pending
+  → Spotify metadata
+  → Searching
+  → Candidate ranking
+  → Downloading
+  → Converting
+  → Tagging
+  → Artwork
+  → Moving file
+  → Completed
+```
+
+Failures are retried automatically. Permanent failures remain visible with an error message so they can be investigated or retried manually.
+
+## Testing
+
+Run the complete test suite:
+
+```bash
+php artisan test
+```
+
+The suite covers the core behavior around:
+
+- Spotify URL parsing
+- Playlist importing
+- Candidate scoring
+- Filename and music-path generation
+- Duplicate protection
+- Dashboard behavior
+- Queue-facing actions
+
+Build the frontend for production:
+
+```bash
+npm run build
+```
+
+## Project layout
+
+```text
+app/
+├── Actions/       Application use cases
+├── Contracts/     Provider interfaces
+├── DTOs/          Typed data transfer objects
+├── Enums/         Download lifecycle states
+├── Http/          Controllers and form requests
+├── Jobs/          Queue-backed processing
+├── Models/        Eloquent persistence models
+└── Services/      Spotify, YouTube, artwork, metadata, and files
+
+resources/
+├── css/           Tailwind entrypoint
+├── js/            Vue application
+└── views/         Laravel shell page
+
+database/
+├── migrations/    Library and queue schema
+└── seeders/       Development seed data
+
+tools/
+├── ffmpeg.exe
+├── ffprobe.exe
+└── yt-dlp.exe
+```
+
+## Roadmap
+
+- Laravel Horizon dashboard
+- Real-time broadcasting for queue updates
+- Configurable filename and folder templates in the UI
+- FLAC, AAC, WAV, and other output formats
+- MusicBrainz and Discogs enrichment
+- Lyrics and synchronized lyrics
+- Plex and Jellyfin integrations
+- Scheduled playlist syncing
+- Folder watching
+- Artist subscriptions
+- Telegram and Discord notifications
+- Mobile companion app
+
+## Responsible use
+
+Tune Ripper Pro is intended for media you are legally entitled to download, convert, and store. Respect copyright, platform terms, artist rights, and local law.
+
+## License
+
+Tune Ripper Pro is open-sourced under the [MIT license](https://opensource.org/licenses/MIT).
