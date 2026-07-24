@@ -12,43 +12,75 @@ Spotify is used for the track list and metadata only. No audio is ripped from Sp
 ![SQLite](https://img.shields.io/badge/Development-SQLite-003b57?logo=sqlite&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-8b5cf6)
 
-## Quick setup — Windows + Docker (recommended)
+## Quick setup — Docker
 
-Track Ripper Pro is intended to run on Windows through Docker Desktop. Docker runs the web app, queue worker, and scheduler, while mapping your host Apple Music folder into the app at `/music`.
+Docker runs the web app, queue worker, and scheduler together. Each platform maps a host music folder into the containers at `/music`.
 
-Install Docker Desktop for Windows and Apple Music first. Then, from the project folder:
+### Windows
 
-1. Create the Docker environment file:
+Install Docker Desktop for Windows and Apple Music. From the project folder, run:
 
-   ```powershell
-   Copy-Item .env.docker.example .env.docker
-   ```
+```powershell
+Copy-Item .env.docker.example .env.docker
+```
 
-2. Open `.env.docker` and replace `<username>` with your Windows username:
+Open `.env.docker` and replace `<username>` with your Windows username:
 
-   ```dotenv
-   APPLE_MUSIC_PATH="C:/Users/<username>/Music/Apple Music/Media"
-   ```
+```dotenv
+APPLE_MUSIC_PATH="C:/Users/<username>/Music/Apple Music/Media"
+```
 
-   This host folder is mapped into the containers as `/music`, so completed tracks are immediately available to Apple Music.
+The mapped folder is where completed tracks are written for Apple Music.
 
-3. Build and start the application:
+### macOS
 
-   ```powershell
-   docker compose --env-file .env.docker up --build -d
-   ```
+Install Docker Desktop for Mac and the Music app. Create the environment file:
 
-4. Open [http://localhost:8000](http://localhost:8000).
+```bash
+cp .env.docker.example .env.docker
+```
+
+Set `APPLE_MUSIC_PATH` to the Media Location shown in **Music → Settings → Files**. A common default is:
+
+```dotenv
+APPLE_MUSIC_PATH="/Users/<username>/Music/Music/Media.localized"
+```
+
+If Docker Desktop reports a mount permission error, allow the selected folder under Docker Desktop’s file-sharing settings.
+
+### Linux
+
+Linux is supported for downloading and writing to a local music library. Apple Music and the Apple iPhone sync workflow are not natively available on Linux, so use any writable music folder:
+
+```bash
+cp .env.docker.example .env.docker
+```
+
+Set the mapped folder to an absolute Linux path:
+
+```dotenv
+APPLE_MUSIC_PATH="/home/<username>/Music"
+```
+
+### Start the application
+
+After setting `APPLE_MUSIC_PATH`, build and start the application:
+
+```bash
+docker compose --env-file .env.docker up --build -d
+```
+
+Open [http://localhost:8000](http://localhost:8000).
 
 View the application and worker logs with:
 
-```powershell
+```bash
 docker compose --env-file .env.docker logs -f app worker
 ```
 
 Stop the application with:
 
-```powershell
+```bash
 docker compose --env-file .env.docker down
 ```
 
