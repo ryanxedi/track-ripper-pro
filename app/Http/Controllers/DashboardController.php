@@ -34,7 +34,15 @@ final class DashboardController extends Controller
                 'artist' => implode(', ', $download->track->artists ?? []),
                 'completed_at' => $download->completed_at?->toIso8601String(),
             ]),
+            'failed' => Download::with('track')->where('status', DownloadStatus::Failed)->latest('updated_at')->limit(50)->get()->map(fn (Download $download) => [
+                'id' => $download->id,
+                'title' => $download->track->title,
+                'artist' => implode(', ', $download->track->artists ?? []),
+                'error_message' => $download->error_message,
+                'retry_count' => $download->retry_count,
+                'updated_at' => $download->updated_at?->toIso8601String(),
+            ]),
             'recent_playlists' => Playlist::withCount('tracks')->latest()->limit(5)->get(['id', 'name', 'owner_name', 'artwork_url', 'track_count']),
-        ]);
+        ], 200, [], JSON_INVALID_UTF8_SUBSTITUTE);
     }
 }

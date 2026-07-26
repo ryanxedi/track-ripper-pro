@@ -14,6 +14,7 @@ services:
       SESSION_DRIVER: file
       QUEUE_CONNECTION: database
       TUNE_RIPPER_LIBRARY_PATH: /music
+      TUNE_RIPPER_M3U_LIBRARY_PATH: ${APPLE_MUSIC_PATH}
       TUNE_RIPPER_TEMP_PATH: /tmp/tune-ripper
       TUNE_RIPPER_YT_DLP_PATH: /opt/venv/bin/yt-dlp
       TUNE_RIPPER_FFMPEG_PATH: /usr/bin/ffmpeg
@@ -47,6 +48,7 @@ services:
       SESSION_DRIVER: file
       QUEUE_CONNECTION: database
       TUNE_RIPPER_LIBRARY_PATH: /music
+      TUNE_RIPPER_M3U_LIBRARY_PATH: ${APPLE_MUSIC_PATH}
       TUNE_RIPPER_TEMP_PATH: /tmp/tune-ripper
       TUNE_RIPPER_YT_DLP_PATH: /opt/venv/bin/yt-dlp
       TUNE_RIPPER_FFMPEG_PATH: /usr/bin/ffmpeg
@@ -77,6 +79,7 @@ services:
       SESSION_DRIVER: file
       QUEUE_CONNECTION: database
       TUNE_RIPPER_LIBRARY_PATH: /music
+      TUNE_RIPPER_M3U_LIBRARY_PATH: ${APPLE_MUSIC_PATH}
       TUNE_RIPPER_TEMP_PATH: /tmp/tune-ripper
       TUNE_RIPPER_YT_DLP_PATH: /opt/venv/bin/yt-dlp
       TUNE_RIPPER_FFMPEG_PATH: /usr/bin/ffmpeg

@@ -5,6 +5,7 @@ return [
         'client_secret' => env('SPOTIFY_CLIENT_SECRET'),
     ],
     'music_library_path' => env('TUNE_RIPPER_LIBRARY_PATH', storage_path('app/music')),
+    'm3u_library_path' => env('TUNE_RIPPER_M3U_LIBRARY_PATH'),
     'temporary_path' => env('TUNE_RIPPER_TEMP_PATH', storage_path('app/tmp')),
     'yt_dlp_path' => env('TUNE_RIPPER_YT_DLP_PATH', 'yt-dlp'),
     'yt_dlp_browser' => env('TUNE_RIPPER_YT_DLP_BROWSER'),

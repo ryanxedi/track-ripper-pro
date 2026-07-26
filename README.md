@@ -278,17 +278,20 @@ The final command requeues jobs that previously failed. The worker must be runni
 
 ## Apple Music workflow
 
-Track Ripper Pro writes finished MP3 files into the configured Apple Music media folder. Apple Music can then index the files into its own library. Playlist ordering is owned by Apple Music rather than the Laravel app's database.
+Track Ripper Pro writes finished MP3 files into the configured Apple Music media folder. Apple Music for Windows does not automatically turn newly written files into a native playlist, and Track Ripper Pro does not edit Apple Music's private library database.
 
 The modern workflow is:
 
 1. Set the library path to Apple Music's Media folder.
 2. Import the playlist in Track Ripper Pro.
 3. Let the queue finish.
-4. Add or confirm the files in Apple Music and create the native playlist in Spotify order.
-5. Use the Apple Devices app to sync the Apple Music playlist to an iPhone.
+4. In Apple Music, use the sidebar actions menu and choose **Import**, then select the configured media folder so the files appear in your library.
+5. Create a new Apple Music playlist and add the imported songs in the order shown in Track Ripper Pro.
+6. Use the Apple Devices app to sync the Apple Music playlist to an iPhone.
 
-The playlist is represented natively in Apple Music; an M3U file is not required for this workflow. Track Ripper Pro does not edit Apple Music's proprietary library database directly.
+When every track in a playlist has either completed or failed, open its playlist details and select **Export .m3u8**. The file contains absolute file references to successfully downloaded tracks in the original Spotify order, so it can be opened from your Downloads folder. Failed tracks are omitted. For Docker, set `TUNE_RIPPER_M3U_LIBRARY_PATH` to the host path used by `APPLE_MUSIC_PATH`; otherwise the export would contain Docker's internal `/music` paths.
+
+Apple Music's current Windows app does not provide a supported local M3U/XML playlist import workflow. An M3U export can be useful for other players, but it will not automatically create a native Apple Music playlist.
 
 ### Windows iPhone connection
 
