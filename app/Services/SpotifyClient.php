@@ -1,7 +1,10 @@
 <?php
+
 namespace App\Services;
+
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+
 final class SpotifyClient
 {
     private function token(): string

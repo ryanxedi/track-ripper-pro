@@ -8,6 +8,7 @@ use App\Jobs\ProcessDownload;
 use App\Models\Download;
 use App\Models\Playlist;
 use App\Services\M3uPlaylistGenerator;
+use App\Services\SyncYouTubePlaylist;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use RuntimeException;
@@ -17,6 +18,7 @@ final class PlaylistController extends Controller
     public function show(Playlist $playlist): JsonResponse
     {
         $playlist->load(['tracks.download']);
+
         return response()->json(['playlist' => $playlist], 200, [], JSON_INVALID_UTF8_SUBSTITUTE);
     }
 
@@ -40,10 +42,12 @@ final class PlaylistController extends Controller
         ]);
     }
 
-    public function sync(Playlist $playlist, SyncSpotifyPlaylist $sync): JsonResponse
+    public function sync(Playlist $playlist, SyncSpotifyPlaylist $spotifySync, SyncYouTubePlaylist $youtubeSync): JsonResponse
     {
         try {
-            $result = $sync->execute($playlist);
+            $result = $playlist->source_provider === 'youtube'
+                ? $youtubeSync->execute($playlist)
+                : $spotifySync->execute($playlist);
         } catch (RuntimeException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }

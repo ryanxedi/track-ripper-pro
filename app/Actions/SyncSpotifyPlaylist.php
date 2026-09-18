@@ -29,16 +29,18 @@ final class SyncSpotifyPlaylist
         $downloadIds = [];
         $addedCount = 0;
         $sourceTrackCount = 0;
-        $newTracks = [];
 
-        DB::transaction(function () use ($playlist, $payload, &$downloadIds, &$addedCount, &$sourceTrackCount, &$newTracks): void {
+        DB::transaction(function () use ($playlist, $payload, &$downloadIds, &$addedCount, &$sourceTrackCount): void {
             $playlist->update([
+                'source_provider' => 'spotify',
+                'source_id' => $playlist->source_id ?: $playlist->spotify_id,
                 'name' => $payload['name'] ?? $playlist->name,
                 'owner_name' => $payload['owner']['display_name'] ?? null,
                 'artwork_url' => $payload['images'][0]['url'] ?? null,
             ]);
 
             $existingTracks = $playlist->tracks()->with('download')->get()->keyBy('spotify_id');
+            $orderedTracks = collect();
 
             foreach ($payload['tracks']['items'] ?? [] as $item) {
                 if (! isset($item['track']['id'])) {
@@ -49,6 +51,8 @@ final class SyncSpotifyPlaylist
                 $data = SpotifyTrackData::fromApi($item['track']);
                 $track = $existingTracks->get($data->id);
                 $attributes = [
+                    'source_provider' => 'spotify',
+                    'source_id' => $data->id,
                     'isrc' => $data->isrc,
                     'title' => $data->title,
                     'artists' => $data->artists,
@@ -64,11 +68,12 @@ final class SyncSpotifyPlaylist
 
                 if (! $track) {
                     $track = $playlist->tracks()->create(['spotify_id' => $data->id, 'position' => 0, ...$attributes]);
-                    $newTracks[] = $track;
                     $addedCount++;
                 } else {
                     $track->update($attributes);
                 }
+
+                $orderedTracks->push($track);
 
                 if (! $track->download) {
                     $download = $track->download()->create(['status' => DownloadStatus::Pending]);
@@ -76,8 +81,9 @@ final class SyncSpotifyPlaylist
                 }
             }
 
-            $orderedTracks = collect($newTracks)
-                ->concat($existingTracks->reject(fn ($track): bool => collect($newTracks)->contains('id', $track->id))->values());
+            $orderedTracks = $orderedTracks->concat(
+                $existingTracks->reject(fn ($track): bool => $orderedTracks->contains('id', $track->id))->values(),
+            );
 
             foreach ($orderedTracks as $position => $track) {
                 $track->update(['position' => $position]);

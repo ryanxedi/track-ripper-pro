@@ -57,4 +57,22 @@ class QueueRetryTest extends TestCase
         $this->assertDatabaseHas('downloads', ['track_id' => $otherTrack->id, 'status' => DownloadStatus::Failed->value]);
         Queue::assertPushed(ProcessDownload::class, 2);
     }
+
+    public function test_all_failed_downloads_can_be_requeued_from_the_queue(): void
+    {
+        Queue::fake();
+        $playlist = Playlist::create(['name' => 'Global retry test', 'source_url' => 'https://open.spotify.com/playlist/global-retry-test']);
+        $firstTrack = Track::create(['playlist_id' => $playlist->id, 'title' => 'First failed song', 'artists' => ['Test artist']]);
+        $secondTrack = Track::create(['playlist_id' => $playlist->id, 'title' => 'Second failed song', 'artists' => ['Test artist']]);
+        $firstDownload = Download::create(['track_id' => $firstTrack->id, 'status' => DownloadStatus::Failed, 'error_message' => 'Failed']);
+        $secondDownload = Download::create(['track_id' => $secondTrack->id, 'status' => DownloadStatus::Failed, 'error_message' => 'Failed']);
+
+        $this->postJson('/api/queue/retry-failed')
+            ->assertOk()
+            ->assertJsonPath('count', 2);
+
+        $this->assertDatabaseHas('downloads', ['id' => $firstDownload->id, 'status' => DownloadStatus::Pending->value, 'error_message' => null]);
+        $this->assertDatabaseHas('downloads', ['id' => $secondDownload->id, 'status' => DownloadStatus::Pending->value, 'error_message' => null]);
+        Queue::assertPushed(ProcessDownload::class, 2);
+    }
 }
