@@ -1,8 +1,8 @@
 # Track Ripper Pro
 
-> A polished local music-library pipeline for turning a shared Spotify playlist into a beautifully tagged Apple Music collection.
+> A polished local music-library pipeline for turning shared Spotify or YouTube playlists into a beautifully tagged Apple Music collection.
 
-Track Ripper Pro reads playlist metadata from a public Spotify link, finds the best matching audio on YouTube, downloads it with `yt-dlp`, converts and tags it with FFmpeg, embeds artwork, and places the finished file in a configured music library.
+Track Ripper Pro reads playlist metadata from a public Spotify or YouTube playlist link, downloads the exact YouTube playlist videos when available—or finds the best YouTube match for Spotify tracks—then converts and tags them with FFmpeg, embeds artwork, and places the finished files in a configured music library.
 
 Spotify is used for the track list and metadata only. No audio is ripped from Spotify.
 
@@ -87,13 +87,13 @@ docker compose --env-file .env.docker down
 ## The idea
 
 ```text
-Shared Spotify playlist
+Shared Spotify or YouTube playlist
           │
           ▼
 Track metadata + artwork
           │
           ▼
-YouTube search → candidate scoring → best match
+YouTube playlist entries or search → candidate scoring → selected video
           │
           ▼
 yt-dlp → FFmpeg → ID3 metadata → artwork
@@ -106,7 +106,11 @@ Each track is processed independently, so a single failed download never holds u
 
 ## What it does
 
-- Accepts public Spotify playlist links without requiring Spotify API credentials.
+- Accepts public Spotify and YouTube playlist links without requiring Spotify API credentials.
+- Opens public Spotify playlists in a local Playwright browser and reads every JavaScript-loaded track page; the browser engine is installed by `composer run setup` (or `npm run install-browser` for an existing checkout).
+- Requires YouTube Mixes to be saved as a normal playlist first; generated `RD...` recommendation feeds are not stable playlist sources.
+- Downloads exact videos from imported YouTube playlists instead of searching for a second match.
+- Detects YouTube video chapters and turns each chapter into an independently tagged track.
 - Preserves playlist order and imports track metadata such as artist, album, ISRC, duration, artwork, and track number.
 - Searches YouTube using multiple intelligent query variations.
 - Scores candidates using artist, title, channel, duration, album, and unwanted-version signals.
@@ -116,7 +120,7 @@ Each track is processed independently, so a single failed download never holds u
 - Converts to MP3 with FFmpeg while preferring the highest available bitrate.
 - Writes professional ID3 metadata and embeds album artwork.
 - Generates clean, configurable filenames and folder structures.
-- Detects duplicates using Spotify Track ID, ISRC, and destination filename.
+- Detects duplicates using source IDs, Spotify Track ID, ISRC, and destination filename.
 - Re-syncs previously imported playlists from their shared link and queues only newly added tracks.
 - Tracks every stage, retry, score, and failure in the database.
 - Copies completed files into an Apple Music-compatible media folder.
@@ -139,7 +143,7 @@ The visual language is dark, focused, and compact: closer to Linear, Spotify Des
 
 ### Syncing an existing playlist
 
-Open a playlist from **Recent playlists** on the overview screen and select **Sync playlist**. Track Ripper Pro reads the current public Spotify playlist, preserves the existing local download state, and queues only tracks that were not already imported. Existing completed, pending, failed, or cancelled tracks are not re-downloaded automatically.
+Open a playlist from **Recent playlists** on the overview screen and select **Sync playlist**. Track Ripper Pro reads the current source playlist, preserves the existing local download state, and queues only tracks that were not already imported. Existing completed, pending, failed, or cancelled tracks are not re-downloaded automatically.
 
 ## Technology
 
@@ -207,6 +211,8 @@ In a second terminal, start the queue worker:
 php artisan queue:work --tries=3 --timeout=0
 ```
 
+The **Download queue** screen shows the worker heartbeat. On local Windows installs, **Start worker** can launch the configured queue worker when `TUNE_RIPPER_ALLOW_WEB_WORKER_START=true`. Docker manages the worker as a separate Compose service, so start it with `docker compose up -d worker` instead; the web button is disabled in the Docker environment.
+
 For a full development session with the configured services:
 
 ```powershell
@@ -230,6 +236,9 @@ QUEUE_CONNECTION=database
 TUNE_RIPPER_LIBRARY_PATH="C:\\Users\\<username>\\Music\\Apple Music\\Media"
 TUNE_RIPPER_TEMP_PATH="C:\\Users\\<username>\\Music\\Track Ripper Pro\\temp"
 TUNE_RIPPER_YT_DLP_PATH="tools\\yt-dlp.exe"
+TUNE_RIPPER_YT_DLP_BROWSER=firefox
+TUNE_RIPPER_YT_DLP_JS_RUNTIME=deno
+TUNE_RIPPER_YT_DLP_REMOTE_COMPONENTS=ejs:github
 TUNE_RIPPER_FFMPEG_PATH="tools\\ffmpeg.exe"
 TUNE_RIPPER_CA_CERT_PATH="tools\\cacert.pem"
 ```
@@ -242,19 +251,61 @@ After changing configuration:
 php artisan config:clear
 ```
 
+### YouTube authentication on Windows
+
+YouTube may require an authenticated browser session for yt-dlp downloads. Track Ripper Pro does not receive or store your Google password. Instead, yt-dlp reads the YouTube cookies from the selected local browser profile and sends them directly to YouTube.
+
+For the Windows host setup, Firefox is recommended because newer Chrome installations may protect cookies with Windows app-bound encryption that yt-dlp cannot decrypt. Sign into YouTube in Firefox using the same Windows account that runs the Laravel queue worker, then add these settings to `.env`:
+
+```dotenv
+TUNE_RIPPER_YT_DLP_BROWSER=firefox
+TUNE_RIPPER_YT_DLP_JS_RUNTIME=deno
+TUNE_RIPPER_YT_DLP_REMOTE_COMPONENTS=ejs:github
+```
+
+If yt-dlp cannot find the Firefox cookie database, specify the profile explicitly using the profile directory shown in Firefox `about:profiles`:
+
+```dotenv
+TUNE_RIPPER_YT_DLP_BROWSER="firefox:C:/Users/<username>/AppData/Roaming/Mozilla/Firefox/Profiles/<profile>"
+```
+
+Public YouTube playlist metadata will retry without browser cookies when the worker cannot access the profile. Actual downloads still require the worker to be able to read the authenticated browser profile.
+
+Install Deno if it is not already available:
+
+```powershell
+winget install --id DenoLand.Deno --exact
+deno --version
+```
+
+Restart PowerShell after installation so `deno` is available to the worker. If the worker runs as a Windows service under a different account, it will not be able to read your Firefox profile; run the worker under your interactive Windows account or configure an explicit supported cookie file instead. Keep cookie files private and never commit them.
+
+After changing these settings:
+
+```powershell
+php artisan config:clear
+php artisan queue:restart
+php artisan queue:retry all
+```
+
+The final command requeues jobs that previously failed. The worker must be running before retrying them.
+
 ## Apple Music workflow
 
-Track Ripper Pro writes finished MP3 files into the configured Apple Music media folder. Apple Music can then index the files into its own library. Playlist ordering is owned by Apple Music rather than the Laravel app's database.
+Track Ripper Pro writes finished MP3 files into the configured Apple Music media folder. Apple Music for Windows does not automatically turn newly written files into a native playlist, and Track Ripper Pro does not edit Apple Music's private library database.
 
 The modern workflow is:
 
 1. Set the library path to Apple Music's Media folder.
 2. Import the playlist in Track Ripper Pro.
 3. Let the queue finish.
-4. Add or confirm the files in Apple Music and create the native playlist in Spotify order.
-5. Use the Apple Devices app to sync the Apple Music playlist to an iPhone.
+4. In Apple Music, use the sidebar actions menu and choose **Import**, then select the configured media folder so the files appear in your library.
+5. Create a new Apple Music playlist and add the imported songs in the order shown in Track Ripper Pro.
+6. Use the Apple Devices app to sync the Apple Music playlist to an iPhone.
 
-The playlist is represented natively in Apple Music; an M3U file is not required for this workflow. Track Ripper Pro does not edit Apple Music's proprietary library database directly.
+When every track in a playlist has either completed or failed, open its playlist details and select **Export .m3u8**. The file contains absolute file references to successfully downloaded tracks in the original Spotify order, so it can be opened from your Downloads folder. Failed tracks are omitted. For Docker, set `TUNE_RIPPER_M3U_LIBRARY_PATH` to the host path used by `APPLE_MUSIC_PATH`; otherwise the export would contain Docker's internal `/music` paths.
+
+Apple Music's current Windows app does not provide a supported local M3U/XML playlist import workflow. An M3U export can be useful for other players, but it will not automatically create a native Apple Music playlist.
 
 ### Windows iPhone connection
 

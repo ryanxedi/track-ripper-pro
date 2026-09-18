@@ -17,6 +17,27 @@ final class QueueController extends Controller
         return response()->json(['message' => 'Download queued again.', 'download_id' => $download->id]);
     }
 
+    public function retryAllFailed(): JsonResponse
+    {
+        $downloads = Download::where('status', DownloadStatus::Failed)->get();
+
+        foreach ($downloads as $download) {
+            $download->update([
+                'status' => DownloadStatus::Pending,
+                'progress' => 0,
+                'error_message' => null,
+                'started_at' => null,
+                'completed_at' => null,
+            ]);
+            ProcessDownload::dispatch($download->id);
+        }
+
+        return response()->json([
+            'message' => $downloads->count().' failed '.($downloads->count() === 1 ? 'track was' : 'tracks were').' added back to the queue.',
+            'count' => $downloads->count(),
+        ]);
+    }
+
     public function cancel(Download $download): JsonResponse
     {
         if (in_array($download->status, [DownloadStatus::Completed, DownloadStatus::Cancelled], true)) return response()->json(['message' => 'This download cannot be cancelled.'], 422);

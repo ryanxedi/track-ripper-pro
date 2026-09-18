@@ -16,6 +16,7 @@ FROM php:8.4-cli-bookworm
 ENV APP_ENV=production \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
+    PLAYWRIGHT_BROWSERS_PATH=0 \
     TUNE_RIPPER_YT_DLP_PATH=/opt/venv/bin/yt-dlp \
     TUNE_RIPPER_FFMPEG_PATH=/usr/bin/ffmpeg \
     TUNE_RIPPER_CA_CERT_PATH=/var/www/html/tools/cacert.pem
@@ -42,6 +43,13 @@ WORKDIR /var/www/html
 
 COPY . .
 COPY --from=frontend /build/public/build ./public/build
+COPY --from=frontend /build/node_modules ./node_modules
+COPY --from=frontend /usr/local/bin/node /usr/local/bin/node
+COPY --from=frontend /usr/local/lib/node_modules /usr/local/lib/node_modules
+
+RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && node tools/install-playwright-browser.mjs --with-deps chromium
 
 RUN composer install \
         --no-dev \

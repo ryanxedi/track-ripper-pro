@@ -21,8 +21,10 @@
 /public/storage
 /storage/*.key
 /storage/pail
+/~/
 /vendor
 /tools/*.zip
+/tools/yt-dlp-*.exe
 /tools/*extract/
 _ide_helper.php
 Homestead.json
